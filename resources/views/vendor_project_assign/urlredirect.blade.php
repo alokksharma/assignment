@@ -1,3 +1,12 @@
+@php
+    $targetUrl = $targetUrl ?? route('api.s2c', [
+        '3ASPID' => '3AS_API-072026-0008',
+        'country' => 'India',
+        'link' => 'live',
+        'ccode' => 'aaaa',
+    ]);
+@endphp
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -41,15 +50,13 @@
 </head>
 
 <body>
-
     <div class="iframe-container">
         <iframe
-            src="https://3asapi.3asresearchsolutions.in/public/index.php/s2c?3ASPID=3AS_API-072026-0008&country=India&link=live&ccode=aaaa"
+            src="{{ e($targetUrl) }}"
             title="3AS Survey"
             allowfullscreen>
         </iframe>
     </div>
-
 </body>
 </html>
 

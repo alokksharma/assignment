@@ -108,10 +108,10 @@ class ShortUrlController extends Controller
             $ipAddress = config('marketxcel.ip_source') === 'request' ? file_get_contents('https://api.ipify.org') : request()->ip();
             $userAgent = request()->userAgent();
             $location = Http::get("http://ip-api.com/json/{$ipAddress}")->json();
-            if($survey->country->name !== $location['country'] && $request->link == 'live' ){
-                $country_mismatch = 1;
-                return 'Error: Please check your invite email and copy the correct link as survey is not for eligible for the country';
-            }
+            // if($survey->country->name !== $location['country'] && $request->link == 'live' ){
+            //     $country_mismatch = 1;
+            //     return 'Error: Please check your invite email and copy the correct link as survey is not for eligible for the country';
+            // }
 
                 //Panelist ccode converted into encode .. first encryption
             $encode = hash('sha256', $request->input('ccode'));
@@ -182,6 +182,17 @@ class ShortUrlController extends Controller
                 }
 
                 Proof::create($data);
+
+                if ($request->boolean('iframe') || $request->input('redirect') === 'iframe') {
+                    return view('vendor_project_assign.urlredirect', ['targetUrl' => $url]);
+                }
+
+                if ($request->boolean('json') || $request->input('format') === 'json') {
+                    return response()->json([
+                        'success' => true,
+                        'url' => $url,
+                    ]);
+                }
 
                 return redirect()->to($url);
 
@@ -312,8 +323,12 @@ class ShortUrlController extends Controller
         return view('short_urls.index', compact('shortUrls'));
     }
 
-    public function iframe()
+    public function iframe(Request $request)
     {
-        return view('vendor_project_assign.urlredirect');
+        $targetUrl = $request->query('url')
+            ?? $request->query('target_url')
+            ?? 'https://example.com';
+
+        return view('vendor_project_assign.urlredirect', compact('targetUrl'));
     }
 }
