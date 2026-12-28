@@ -170,7 +170,10 @@
                                     @endunless
                                     <td>{{ $survey->status }}</td>
                                     <td>{{ !empty($survey->device_type) ? $survey->device_type : 'all' }}</td>
-                                    <td>{{ $survey->questions->pluck('question')->implode(', ') }}</td>
+                                    <td>
+                                        @include('masters.partials.survey_qualifications_cell', ['survey' => $survey])
+                                    </td>
+                                    {{-- <td>{{ $survey->questions->pluck('question')->implode(', ') }}</td> --}}
                                     {{-- <td>{!! $survey->target_spec !!}</td> --}}
                                     <th><button
                                             type="button"

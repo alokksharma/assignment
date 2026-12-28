@@ -118,16 +118,115 @@ class Survey extends Model
 
     }
 
-    public function surveyQuestionWithOptions($projectId, $questionIds)
+    public function surveyQuestionWithOptions($projectId, $questionIds, $languageId = null)
     {
         if (empty($projectId) || empty($questionIds)) {
             return collect();
         }
-        $questions = Question::where('project_id', $projectId)
+        $questions = Question::where('project_id', $projectId);
+                    if (!empty($languageId)) {
+                        $questions->where('language_id', $languageId);
+                    }
+        $questions = $questions
                     ->whereIn('question_id', $questionIds)
                     ->get();
         return $questions;
 
+    }
+
+    /**
+     * Resolve quota qualification display items for this survey using its language_id.
+     */
+    public function resolveQuotaQualificationDisplayItems()
+    {
+        $quotas = $this->surveyQuotaQualifications ?? collect();
+        if ($quotas->isEmpty()) {
+            return collect();
+        }
+
+        $questionIds = $quotas
+            ->pluck('question_id')
+            ->filter(fn ($id) => $id !== null && $id !== '' && (int) $id > 0)
+            ->map(fn ($id) => (string) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $questionsById = $this->surveyQuestionWithOptions($this->api_project_id, $questionIds, $this->language_id)
+            ->keyBy(fn ($q) => (string) $q->question_id);
+
+        $isAA = strtoupper((string) ($this->supplier?->code ?? '')) === 'AA';
+
+        return $quotas->map(function ($quota) use ($questionsById, $isAA) {
+            $rawQid = $quota->question_id;
+            $hasQuestionId = $rawQid !== null && $rawQid !== '' && (int) $rawQid > 0;
+            $questionModel = $hasQuestionId ? $questionsById->get((string) $rawQid) : null;
+
+            $mappedLabelByCode = [];
+            $mapped = $questionModel?->mapped_options ?? [];
+            if (is_string($mapped)) {
+                $mapped = json_decode($mapped, true) ?? [];
+            }
+            if (is_array($mapped)) {
+                foreach ($mapped as $k => $v) {
+                    if (is_array($v)) {
+                        $code = trim((string) ($v['conditionCode'] ?? $v['AnswerCode'] ?? $v['optionId'] ?? $v['id'] ?? $v['code'] ?? $k));
+                        $label = trim((string) ($v['AnswerText'] ?? $v['option_text'] ?? $v['text'] ?? $v['label'] ?? $v['option'] ?? ''));
+                    } else {
+                        $code = trim((string) $k);
+                        $label = trim((string) $v);
+                    }
+                    if ($code !== '' && $label !== '') {
+                        $mappedLabelByCode[$code] = $label;
+                    }
+                }
+            }
+
+            $answerCode = trim((string) ($quota->answer_code ?? ''));
+            $answerText = trim((string) ($quota->answer_text ?? ''));
+
+            if ($answerCode !== '' && ($answerText === '' || $answerText === $answerCode) && isset($mappedLabelByCode[$answerCode])) {
+                $answerText = $mappedLabelByCode[$answerCode];
+            }
+
+            $optionDisplay = '';
+            if ($answerText !== '' && $answerCode !== '' && $answerText !== $answerCode && ! in_array($answerCode, ['quota'], true)) {
+                $optionDisplay = "{$answerText} ({$answerCode})";
+            } elseif ($answerText !== '') {
+                $optionDisplay = $answerText;
+            } elseif ($answerCode !== '') {
+                $optionDisplay = $answerCode;
+            }
+
+            $questionLabel = '';
+            if ($hasQuestionId) {
+                $qTitle = trim((string) ($questionModel?->title ?? $questionModel?->question ?? ''));
+                $questionLabel = $qTitle !== '' ? "Q{$rawQid} ({$qTitle})" : "Q{$rawQid}";
+            }
+
+            $qualificationCount = (int) ($quota->total_qualification_count ?? 0);
+            $quotaCount = (int) ($quota->total_quota_count ?? 0);
+
+            $parts = [];
+            if ($questionLabel !== '') {
+                $parts[] = $questionLabel;
+            }
+            if ($optionDisplay !== '') {
+                $parts[] = $optionDisplay;
+            }
+            if ($isAA || $qualificationCount > 0 || $quotaCount > 0) {
+                $parts[] = '(' . $qualificationCount . '/' . $quotaCount . ')';
+            }
+
+            return [
+                'question_id' => $hasQuestionId ? (int) $rawQid : null,
+                'question' => $questionLabel !== '' ? $questionLabel : 'Quota',
+                'option' => $optionDisplay !== '' ? $optionDisplay : 'N/A',
+                'completed_count' => $qualificationCount,
+                'total_quota_count' => $quotaCount,
+                'line' => implode(' - ', $parts),
+            ];
+        })->filter(fn ($item) => $item['line'] !== '')->values();
     }
 
 }

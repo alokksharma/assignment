@@ -99,7 +99,6 @@ class ApiController extends Controller
 
             $response = Http::withHeaders(['ZAMP-KEY' => $supplierToken])
                 ->get($supplier->url . '/Surveys/GetAllocatedSurveys');
-
             if (!$response->successful()) {
                 return view('survey.error_response', ['error' => 'Failed to fetch Survey data.']);
             }
@@ -221,8 +220,10 @@ class ApiController extends Controller
                             : null,
                     ]
                 );
+              dd($quotas);
 
-                if (!empty($quotas['QuotaQualifications']) && is_array($quotas['QuotaQualifications'])) {
+                if (!empty($quotas['QuotaQualifications'])) {
+
                     foreach ($quotas['QuotaQualifications'] as $quotaQualification) {
                         $questionId = $quotaQualification['QuestionId'] ?? null;
                         if (empty($questionId)) {

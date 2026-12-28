@@ -200,6 +200,98 @@
             @endif
 
         </div>
+
+        {{-- <div class="row row-card-no-pd mt-3">
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <p class="fw-bold mt-1">Sync AA Countries</p>
+                        <a href="{{ route('api.aa-country-sync') }}" class="btn btn-primary btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                            <i class="la la-map"></i> Sync AA Countries
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <p class="fw-bold mt-1">Sync AA Languages</p>
+                        <a href="{{ route('api.aa-lang-sync') }}" class="btn btn-warning btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                            <i class="la la-language"></i> Sync AA Languages
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <p class="fw-bold mt-1">Fetch All API Results</p>
+                        <a href="{{ route('api.explorer') }}" class="btn btn-success btn-full text-left mt-3 mb-3">
+                            <i class="la la-plug"></i> Open API Fetcher
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <p class="fw-bold mt-1">Sync AA Surveys</p>
+                        <a href="{{ route('api.aa-survey-sync') }}" class="btn btn-info btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                            <i class="la la-list-alt"></i> Sync AA Surveys
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div> --}}
+
+        <div class="row row-card-no-pd mt-3">
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <p class="fw-bold mt-1">AA Feed - Refresh Token</p>
+                        <a href="{{ route('api.aa-feed.login-token') }}" class="btn btn-warning btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                            <i class="la la-key"></i> Refresh AA Feed Token
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <p class="fw-bold mt-1">AA Feed - Sync Surveys</p>
+                        <a href="{{ route('api.aa-feed.surveys') }}" class="btn btn-primary btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                            <i class="la la-cloud-download"></i> Sync AA Feed Surveys
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <p class="fw-bold mt-1">AA Feed - Sync Qualifications</p>
+                        <a href="{{ route('api.aa-feed.qualifications') }}" class="btn btn-success btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                            <i class="la la-check-square-o"></i> Sync AA Feed Qualifications
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body">
+                        <p class="fw-bold mt-1">AA Feed - Sync Quotas</p>
+                        <a href="{{ route('api.aa-feed.quotas') }}" class="btn btn-info btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                            <i class="la la-bar-chart"></i> Sync AA Feed Quotas
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
         @endif
         <div class="row row-card-no-pd">
             <div class="col-md-4">

@@ -39,14 +39,12 @@ class SurveyQuestion extends Model
         });
     }
 
-    public function surveyQuestionWithOptions($projectId, $questionIds)
+    public function surveyQuestionWithOptions($projectId, $questionIds, $languageId = null)
     {
-
-        $questions = Question::whereIn('project_id', $projectIds)
-                    ->whereIn('question_id', $questionIds)
-                    ->get();
-        return $questions;
-
+        return Question::where('project_id', $projectId)
+            ->whereIn('question_id', $questionIds)
+            ->when(! empty($languageId), fn ($q) => $q->where('language_id', $languageId))
+            ->get();
     }
 
 }

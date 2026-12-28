@@ -277,8 +277,14 @@
                 </div>
             </nav>
 		</div>
+        @if ( !request()->routeIs('api.explorer*'))
             @include('layouts.sidebar')
             <div class="main-panel">
+
+        @endif
+         @if ( request()->routeIs('api.explorer*'))
+            <div class="">
+        @endif
                 @yield('content')
 
 				<footer class="footer">

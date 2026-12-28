@@ -87,9 +87,9 @@
                                     <th>Status</th>
                                     <th>Device Type</th>
                                     <th>Qualification</th>
-                                    <th>Target Spec</th>
-                                    <th>Demographics</th>
-                                    <th>Quota Qualifications</th>
+                                    <th>Target Specs</th>
+                                    <th> Demographics/Qualification Set</th>
+                                    <th>Quota Qualifications/Details</th>
 
 
                                 </tr>
@@ -135,46 +135,20 @@
                                     <td>{{ $survey->status }}</td>
                                     <td>{{ !empty($survey->device_type) ? $survey->device_type : 'all' }}</td>
                                     <td>
-                                        @php
-                                           $questions = $survey->surveyQuestionWithOptions($survey->api_project_id, $survey->surveyQuestions->pluck('question_id')->toArray());
-                                        @endphp
-                                        @forelse ($questions as $sq)
-                                            @php
-                                                $mappedOptions = $sq?->mapped_options ?? [];
-                                                if (is_string($mappedOptions)) {
-                                                    $mappedOptions = json_decode($mappedOptions, true) ?? [];
-                                                }
-
-                                                $mappedOptions = is_array($mappedOptions) ? collect($mappedOptions) : collect();
-                                                $mappedOptionLabels = $mappedOptions
-                                                    ->map(function ($option, $key) use ($sq, $survey) {
-                                                        // Construct keys for both 1-based and 0-based index
-                                                        $matchedSq = $survey->surveyQuestions->firstWhere('question_id', $sq?->question_id);
-                                                        return $option['AnswerText']
-                                                            ?? $option
-                                                            ??'';
-                                                    })
-                                                    ->filter(fn ($value) => is_string($value) ? trim($value) !== '' : !empty($value))
-                                                    ->values();
-                                            @endphp
-                                            {{ $sq?->question_id }} - {{ $sq?->question }}<br>
-                                            {{ $mappedOptionLabels->isNotEmpty() ? $mappedOptionLabels->implode(', ') : (  optional($survey->surveyQuestions?->firstWhere('question_id', $sq?->question_id))->surveyOption?->pluck('option_text')->implode(', ') ?? 'N/A') }}</br>
-                                        @empty
-                                            <span class="text-muted">N/A</span> <br>
-                                        @endforelse
+                                        @include('masters.partials.survey_qualifications_cell', ['survey' => $survey])
                                     </td>
 
                                     {{-- <td>{!! $survey->target_spec !!}</td> --}}
                                     <th>
                                         @if ($survey->target_spec)
-                                            <button
+                                                  <button
                                                 type="button"
                                                 class="btn btn-sm btn-primary show-details"
                                                 data-toggle="modal"
                                                 data-target="#modalUpdate"
                                                 data-id="{{ $survey->id }}"
                                                 data-target-spec="{{ $survey->target_spec }}"
-                                                data-name="{{ $survey->project_name }}"
+                                                data-name=""
                                             >
                                                 <p><i class="la la-hand-pointer-o"></i> Show details</p>
                                             </button>
@@ -196,36 +170,7 @@
                                         @endif
                                     </th>
                                      <td>
-                                        @php
-                                            $quotaQualificationList = ($survey->surveyQuotaQualifications ?? collect())
-                                                ->map(function ($quota) {
-                                                    $questionId = $quota->question_id ?? null;
-                                                    $answerText = trim((string) ($quota->answer_text ?? $quota->answer_code ?? ''));
-                                                    $qualificationCount = (int) ($quota->total_qualification_count ?? 0);
-                                                    $quotaCount = (int) ($quota->total_quota_count ?? 0);
-
-                                                    $parts = [];
-                                                    if ($questionId !== null && $questionId !== '') {
-                                                        $parts[] = 'Q' . $questionId;
-                                                    }
-                                                    if ($answerText !== '') {
-                                                        $parts[] = $answerText;
-                                                    }
-                                                    if ($qualificationCount > 0 || $quotaCount > 0) {
-                                                        $parts[] = '(' . $qualificationCount . '/' . $quotaCount . ')';
-                                                    }
-
-                                                    if (empty($parts)) {
-                                                        return null;
-                                                    }
-
-                                                    return e(implode(' - ', $parts));
-                                                })
-                                                ->filter()
-                                                ->implode('<br>');
-                                        @endphp
-
-                                        {!! $quotaQualificationList !== '' ? $quotaQualificationList : 'N/A' !!}
+                                        @include('masters.partials.survey_quota_qualifications_cell', ['survey' => $survey])
                                     </td>
                                 </tr>
                                 @empty
@@ -393,6 +338,80 @@
             }
 
             $targetSpec.html('<div class="table-responsive">' + targetSpec + '</div>');
+        });
+
+        function escapeQuotaHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        $(document).on('click', '.show-aa-quotas', function () {
+            const quotaUrl = $(this).data('quota-url');
+            const surveyName = $(this).data('name') || '';
+            const targetContainer = $(this).data('target-container');
+            const $targetSpec = $('#targetSpec');
+
+            $('#projectName').text(surveyName);
+            $targetSpec.html('<div class="text-muted">Loading quota qualifications...</div>');
+
+            if (!quotaUrl) {
+                $targetSpec.html('<div class="text-danger">Quota endpoint is unavailable.</div>');
+                return;
+            }
+
+            $.get(quotaUrl)
+                .done(function (response) {
+                    const items = Array.isArray(response && response.items) ? response.items : [];
+                    if (!items.length) {
+                        $targetSpec.html('<div class="text-muted">No quota qualifications returned for this survey.</div>');
+                        return;
+                    }
+
+                    if (targetContainer) {
+                        const lines = items.map(item => String(item.line || '').trim()).filter(Boolean);
+                        if (lines.length) {
+                            const quotaLimit = 3;
+                            const visibleHtml = lines.slice(0, quotaLimit).map(escapeQuotaHtml).join('<br>');
+                            const extraLines = lines.slice(quotaLimit);
+                            let summaryHtml = '<div class="quota-visible-items">' + visibleHtml + '</div>';
+
+                            if (extraLines.length) {
+                                const moreLabel = 'Show more (+' + extraLines.length + ')';
+                                summaryHtml += '<div class="quota-more-items d-none">' + extraLines.map(escapeQuotaHtml).join('<br>') + '</div>' +
+                                    '<button type="button" class="btn btn-link btn-sm p-0 d-block toggle-quota-items" data-more-label="' + escapeQuotaHtml(moreLabel) + '" data-less-label="Show less">' + escapeQuotaHtml(moreLabel) + '</button>';
+                            }
+
+                            $(targetContainer).html(summaryHtml);
+                        }
+                    }
+
+                    let rows = '';
+                    items.forEach(function (item) {
+                        rows += '<tr>' +
+                            '<td>' + escapeQuotaHtml(item.question || 'Quota') + '</td>' +
+                            '<td>' + escapeQuotaHtml(item.option || 'N/A') + '</td>' +
+                            '<td>' + escapeQuotaHtml(item.completed_count ?? 0) + '</td>' +
+                            '<td>' + escapeQuotaHtml(item.total_quota_count ?? 0) + '</td>' +
+                            '</tr>';
+                    });
+
+                    $targetSpec.html(
+                        '<div class="table-responsive">' +
+                        '<table class="table table-bordered table-striped table-sm text-left mb-0">' +
+                        '<thead><tr><th>Question</th><th>Option / Condition</th><th>Completed</th><th>Quota Limit</th></tr></thead>' +
+                        '<tbody>' + rows + '</tbody>' +
+                        '</table>' +
+                        '</div>'
+                    );
+                })
+                .fail(function (xhr) {
+                    const msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Unable to load quota qualifications.';
+                    $targetSpec.html('<div class="text-danger">' + escapeQuotaHtml(msg) + '</div>');
+                });
         });
     </script>
 @endpush

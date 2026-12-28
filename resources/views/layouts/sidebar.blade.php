@@ -150,6 +150,14 @@
                 </a>
             </li>
             @endcan
+            @if (auth()->user()->hasAnyRole(['SuperAdmin', 'Admin']))
+            <li class="nav-item @if (request()->routeIs('api.explorer*')) active @endif">
+                <a href="{{ route('api.explorer') }}">
+                    <i class="la la-plug"></i>
+                    <p>API Result Fetcher</p>
+                </a>
+            </li>
+            @endif
 
             {{-- logout button --}}
 

@@ -46,13 +46,13 @@ class ShortUrlController extends Controller
         //fetch vendor project data if not in survey database table
 
          if( $request->VendorID){
-            $vendorProjet =  VendorProjectAssign::query()->with('survey');
+            $vendorProjet =  VendorProjectAssign::query()->with('survey.supplier');
             $vendorProjet->where('project_vendor_id', $request->VendorID);
             $vendorProjet = $vendorProjet->where('three_as_project_id', $request->input('3ASPID'))->first();
             $survey = $vendorProjet?->survey;
          }else{
             $surveyId = (int) last(explode('-', $request->input('3ASPID')));
-            $survey = Survey::query()->find( $surveyId);
+            $survey = Survey::query()->with('supplier')->find( $surveyId);
          }
         if(!$survey){
             return 'Error: Project not found with Project ID ' .
@@ -95,23 +95,24 @@ class ShortUrlController extends Controller
         } else {
             $device = 'Desktop';
         }
-        $allowedDevices = array_map('trim', explode(',', strtolower((string) ($survey?->device_type ?? ''))));
-        $deviceAllowed = in_array(strtolower($device), $allowedDevices, true)
-            || (in_array('both', $allowedDevices, true) && in_array(strtolower($device), ['mobile', 'desktop'], true));
 
-        if (
-            $survey?->device_type &&
-            $deviceAllowed
-        ) {
+       if (
+              $survey?->device_type === 'Both' ||
+                in_array(
+                    $device,
+                   array_map('trim', explode(',', $survey?->device_type ?? '')),
+                   true
+            )
+         ) {
             $notes = 'Success';
             //  $ipAddress = file_get_contents('https://api.ipify.org');
             $ipAddress = config('marketxcel.ip_source') === 'request' ? file_get_contents('https://api.ipify.org') : request()->ip();
             $userAgent = request()->userAgent();
             $location = Http::get("http://ip-api.com/json/{$ipAddress}")->json();
-            // if($survey->country->name !== $location['country'] && $request->link == 'live' ){
-            //     $country_mismatch = 1;
-            //     return 'Error: Please check your invite email and copy the correct link as survey is not for eligible for the country';
-            // }
+            if($survey->country->name !== $location['country'] && $request->link == 'live' ){
+                $country_mismatch = 1;
+                return 'Error: Please check your invite email and copy the correct link as survey is not for eligible for the country';
+            }
 
                 //Panelist ccode converted into encode .. first encryption
             $encode = hash('sha256', $request->input('ccode'));
@@ -127,15 +128,31 @@ class ShortUrlController extends Controller
 			  //Generating a new Encrypted value by concatenating first 10 and last 10 values as client redirect Panel ID
 			  $send_able_link_hash_short = $send_able_link_hash_short1.$send_able_link_hash_short2.$send_able_link_hash_short3;
 
-
                 //Replacing client indentifier with our encyrption code
-                if($request->input('link') == 'test'){
-                    $url = str_replace('[identifier]', $send_able_link_hash_short, $survey->test_url);
-					$url = $url. "&3ASPID=" . request()->input('3ASPID') . "&ccode=" . $send_able_link_hash_short . "&link=" . request()->link;
-                }else{
-                    $url = str_replace('[identifier]', $send_able_link_hash_short, $survey->live_url);
-		      	    $url = $url. "&3ASPID=" . request()->input('3ASPID') ."&ccode=" . $send_able_link_hash_short . "&link=" . request()->link;
+
+                if($request->input('link') == 'test')
+               {
+                      $url = str_replace(['[identifier]', '%5Bidentifier%5D', '%5bidentifier%5d', '[respondent_id]', '{respondent_id}', '{RESPONDENT_ID}'], urlencode($send_able_link_hash_short), $survey->test_url);
+
+                    if($survey->supplier->code == "ZAM"){
+                            $url = $url. "&3ASPID=" . request()->input('3ASPID') . "&IpAddress=" . $ipAddress . "&TransactionId=" . $send_able_link_hash_short  .  "&link=" . request()->link;
+                     }
+                     else{
+              		   $url = $url. "&3ASPID=" . request()->input('3ASPID') . "&ccode=" . $send_able_link_hash_short . "&link=" . request()->link;
+                     }
+
                 }
+        else{
+          $url = str_replace(['[identifier]', '%5Bidentifier%5D', '%5bidentifier%5d', '[respondent_id]', '{respondent_id}','{RESPONDENT_ID}'],urlencode($send_able_link_hash_short), $survey->live_url);
+
+		    if($survey->supplier->code == "ZAM"){
+                            $url = $url. "&3ASPID=" . request()->input('3ASPID') . "&IpAddress=" . $ipAddress . "&TransactionId=" . $send_able_link_hash_short  .  "&link=" . request()->link;
+                     }
+                     else{
+              		   $url = $url. "&3ASPID=" . request()->input('3ASPID') . "&ccode=" . $send_able_link_hash_short . "&link=" . request()->link;
+                     }
+                }
+
                   $partner = null;
                 if($request->supplier){
                     $partner = Partner::where('supplier_id', $request->supplier)->first();
@@ -170,6 +187,7 @@ class ShortUrlController extends Controller
 
                 //Check the ccode exists or not
                 $proof = Proof::where('ccode',  $request->input('ccode'))->latest()->first();
+
                 if($proof){
                     if($proof->status != 0){
                             return "Error: This participant has already submitted the survey";
@@ -183,18 +201,16 @@ class ShortUrlController extends Controller
 
                 Proof::create($data);
 
-                if ($request->boolean('iframe') || $request->input('redirect') === 'iframe') {
-                    return view('vendor_project_assign.urlredirect', ['targetUrl' => $url]);
-                }
+            return redirect()->to($url);
 
-                if ($request->boolean('json') || $request->input('format') === 'json') {
-                    return response()->json([
-                        'success' => true,
-                        'url' => $url,
-                    ]);
-                }
-
-                return redirect()->to($url);
+   // Redirect through 3AS branded survey frame
+     // Open client survey inside 3AS parent frame
+           //    return response()->view(
+              //      'survey.redirect-frame',
+                 //   [
+                    //    'surveyUrl' => $url
+                    //]
+                //);
 
         }else{
              return 'error: device not exist';
@@ -323,12 +339,8 @@ class ShortUrlController extends Controller
         return view('short_urls.index', compact('shortUrls'));
     }
 
-    public function iframe(Request $request)
+    public function iframe()
     {
-        $targetUrl = $request->query('url')
-            ?? $request->query('target_url')
-            ?? 'https://example.com';
-
-        return view('vendor_project_assign.urlredirect', compact('targetUrl'));
+        return view('vendor_project_assign.urlredirect');
     }
 }
