@@ -1,4 +1,3 @@
-
 @extends('layouts.main')
 
 @section('content')
@@ -6,6 +5,13 @@
 @php
     $isVendor = auth()->user()->hasRole('Vendor');
     $isSuperAdmin = auth()->user()->hasAnyRole(['SuperAdmin', 'Member']);
+
+    // Number of visible columns, used for full-width rows
+    $columnCount = 25
+        + ($isVendor ? 0 : 3)
+        + ($isSuperAdmin ? 5 : 0)
+        + (auth()->user()->can('delete-vendor-assign-projects') ? 1 : 0)
+        + (($isVendor || $isSuperAdmin) ? 1 : 0);
 @endphp
 
 <div class="content">
@@ -162,6 +168,9 @@
                                     <th>Device Type</th>
                                     <th>Survey Qualification</th>
                                     <th>Survey Target Spec</th>
+                                    <th>Demographics/Qualification Set</th>
+                                    {{-- <th>Quota Qualifications/Details</th> --}}
+                                    {{-- <th>Client Survey Progress</th> --}}
 
                                     @can('delete-vendor-assign-projects')
                                         <th class="no-copy">Action</th>
@@ -215,10 +224,6 @@
                                         $vendorCpi = optional(
                                             $survey->vendorProjectAssign()->latest()->first()
                                         )->temp_cpi;
-
-                                        $qualification = $survey->questions
-                                            ->pluck('question')
-                                            ->implode(', ');
                                     @endphp
 
                                     <tr>
@@ -268,33 +273,46 @@
                                         <td>{{ $vendorLiveUrl }}</td>
                                         <td>{{ $survey->status }}</td>
                                         <td>{{ !empty($survey->device_type) ? $survey->device_type : 'all' }}</td>
-                                        <td>{{ $qualification }}</td>
+
+                                         <td>
+                                            @include('masters.partials.survey_qualifications_cell', ['survey' => $survey])
+                                        </td>
 
                                         {{-- Target specification: keep actual text separately for copying --}}
                                         <td>
-                                             <th>
-                                        @if ($survey->target_spec)
-                                            <button
-                                                type="button"
-                                                class="btn btn-sm btn-primary show-details"
-                                                data-toggle="modal"
-                                                data-target="#modalUpdate"
-                                                data-id="{{ $survey->id }}"
-                                                data-target-spec="{!! $survey->target_spec !!}"
-                                                data-name="{{ $survey->project_name }}"
-                                            >
-                                                <p><i class="la la-hand-pointer-o"></i> Show details</p>
-                                            </button>
-                                        @elseif ($survey->supplier?->code == "ZAM")
-                                            <button type="button" class="btn btn-sm btn-primary show-details"
-                                                data-toggle="modal" data-target="#modalUpdate"
-                                                data-demo-url="{{ route('surveys.demographics', $survey) }}"
-                                                data-name="{{ $survey->project_name }}">
-                                                <p><i class="la la-hand-pointer-o"></i> Demographics</p>
-                                            </button>
-                                        @endif
-                                    </th>
+                                            @if ($survey->target_spec)
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-primary show-details"
+                                                    data-toggle="modal"
+                                                    data-target="#modalUpdate"
+                                                    data-id="{{ $survey->id }}"
+                                                    data-target-spec="{{ $survey->target_spec }}"
+                                                    data-name="{{ $survey->project_name }}"
+                                                >
+                                                    <span><i class="la la-hand-pointer-o"></i> Show details</span>
+                                                </button>
+                                            @else
+                                                <span class="text-muted">N/A</span>
+                                            @endif
                                         </td>
+
+                                        <td>
+                                            @if ($survey->supplier?->code == "ZAM")
+                                                <button type="button" class="btn btn-sm btn-primary show-details"
+                                                    data-toggle="modal" data-target="#modalUpdate"
+                                                    data-demo-url="{{ route('surveys.demographics', $survey) }}"
+                                                    data-name="{{ $survey->project_name }}">
+                                                    <span><i class="la la-hand-pointer-o"></i> Demographics</span>
+                                                </button>
+                                            @else
+                                                <span class="text-muted">N/A</span>
+                                            @endif
+                                        </td>
+
+                                            {{--     <td>
+                                            @include('masters.partials.survey_progress_cell', ['survey' => $survey])
+                                        </td>--}}
 
                                         {{-- Delete Action --}}
                                         @can('delete-vendor-assign-projects')
@@ -351,26 +369,22 @@
 
                                 @empty
                                     <tr>
-                                        <td colspan="40" class="text-center">
+                                        <td colspan="{{ $columnCount }}" class="text-center">
                                             No records found.
                                         </td>
                                     </tr>
                                 @endforelse
 
-                                {{-- Pagination --}}
-                                @if($vendor_projects->hasPages())
-                                    <tr>
-                                        <td colspan="40" class="text-center">
-                                            <div class="d-flex justify-content-center">
-                                                {{ $vendor_projects->appends(request()->query())->links('pagination::bootstrap-4') }}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @endif
-
                             </tbody>
                         </table>
                     </div>
+
+                    {{-- Pagination --}}
+                    @if($vendor_projects->hasPages())
+                        <div class="card-footer d-flex justify-content-center">
+                            {{ $vendor_projects->appends(request()->query())->links('pagination::bootstrap-4') }}
+                        </div>
+                    @endif
 
                 </div>
             </div>

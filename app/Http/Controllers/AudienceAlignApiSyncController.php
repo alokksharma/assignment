@@ -140,7 +140,7 @@ class AudienceAlignApiSyncController extends Controller
                             'test_url' => $item['test_link'] ?? ($item['live_link'] ?? null),
                             'status' => $this->normalizeStatus($item['status'] ?? 'Live'),
                             'device_type' => $this->resolveDeviceType($item),
-                            'target_spec' => json_encode($item),
+                            'target_spec' =>null,
                             'updated_at' => $this->parseTimestampOrNow($item['updated_at'] ?? null),
                         ]
                     );
@@ -406,42 +406,91 @@ class AudienceAlignApiSyncController extends Controller
         return $this->feedSyncService()->resolveFeedCredentials($supplier);
     }
 
-    protected function fetchJson(string $url, string $token, array $query = [], ?Project $supplier = null, bool $retryOnUnauthorized = true): array
+    protected function fetchJson(string $url, string $token, array $query = []): array
     {
         $response = Http::timeout(45)
             ->acceptJson()
             ->withToken($token)
             ->get($url, $query);
 
-        $responseMessage = trim((string) $response->json('message'));
-        $isUnauthenticated = $response->status() === 401
-            || strcasecmp($responseMessage, 'Unauthenticated.') === 0;
-
-        if ($isUnauthenticated && $retryOnUnauthorized && $supplier !== null) {
-            $freshToken = $this->feedSyncService()->refreshTokenFromLogin($supplier);
-
-            return $this->fetchJson($url, $freshToken, $query, $supplier, false);
-        }
-
-        if (! $response->successful()) {
-            $detail = (string) ($response->json('message') ?? $response->json('error') ?? $response->body());
-            throw new \RuntimeException("Audience-Align Feed API failed (HTTP {$response->status()}): {$detail}");
-        }
+        $statusCode = $response->status();
 
         $payload = $response->json() ?? [];
-        if (isset($payload['status']) && $payload['status'] === false) {
-            $payloadMessage = trim((string) ($payload['message'] ?? ''));
-            if (strcasecmp($payloadMessage, 'Unauthenticated.') === 0 && $retryOnUnauthorized && $supplier !== null) {
-                $freshToken = $this->feedSyncService()->refreshTokenFromLogin($supplier);
 
-                return $this->fetchJson($url, $freshToken, $query, $supplier, false);
-            }
+        $responseMessage = trim((string) (
+            $payload['message'] ?? ''
+        ));
 
-            throw new \RuntimeException((string) ($payload['message'] ?? 'Audience-Align Feed API returned status=false.'));
+        // Handle unauthorized response
+        if (
+            $statusCode === 401 ||
+            strcasecmp($responseMessage, 'Unauthenticated.') === 0
+        ) {
+            throw new \RuntimeException(
+                "Audience-Align Feed API failed (HTTP {$statusCode}): Unauthenticated. Please configure a valid API token before retrying sync."
+            );
+        }
+
+        // Handle HTTP errors
+        if (! $response->successful()) {
+            $detail = $payload['message']
+                ?? $payload['error']
+                ?? $response->body();
+
+            throw new \RuntimeException(
+                "Audience-Align Feed API failed (HTTP {$statusCode}): {$detail}"
+            );
+        }
+
+        // Handle API status=false
+        if (
+            isset($payload['status']) &&
+            $payload['status'] === false
+        ) {
+            throw new \RuntimeException(
+                (string) ($payload['message'] ?? 'Audience-Align Feed API returned status=false.')
+            );
         }
 
         return is_array($payload) ? $payload : [];
     }
+
+    // protected function fetchJson(string $url, string $token, array $query = [], ?Project $supplier = null, bool $retryOnUnauthorized = true): array
+    // {
+    //     $response = Http::timeout(45)
+    //         ->acceptJson()
+    //         ->withToken($token)
+    //         ->get($url, $query);
+
+    //     $responseMessage = trim((string) $response->json('message'));
+    //     $isUnauthenticated = $response->status() === 401
+    //         || strcasecmp($responseMessage, 'Unauthenticated.') === 0;
+
+    //     if ($isUnauthenticated && $retryOnUnauthorized && $supplier !== null) {
+    //         $freshToken = $this->feedSyncService()->refreshTokenFromLogin($supplier);
+
+    //         return $this->fetchJson($url, $freshToken, $query, $supplier, false);
+    //     }
+
+    //     if (! $response->successful()) {
+    //         $detail = (string) ($response->json('message') ?? $response->json('error') ?? $response->body());
+    //         throw new \RuntimeException("Audience-Align Feed API failed (HTTP {$response->status()}): {$detail}");
+    //     }
+
+    //     $payload = $response->json() ?? [];
+    //     if (isset($payload['status']) && $payload['status'] === false) {
+    //         $payloadMessage = trim((string) ($payload['message'] ?? ''));
+    //         if (strcasecmp($payloadMessage, 'Unauthenticated.') === 0 && $retryOnUnauthorized && $supplier !== null) {
+    //             $freshToken = $this->feedSyncService()->refreshTokenFromLogin($supplier);
+
+    //             return $this->fetchJson($url, $freshToken, $query, $supplier, false);
+    //         }
+
+    //         throw new \RuntimeException((string) ($payload['message'] ?? 'Audience-Align Feed API returned status=false.'));
+    //     }
+
+    //     return is_array($payload) ? $payload : [];
+    // }
 
     /**
      * Authenticate against POST {base_url}/login and store token in $supplier->supplier_token (AAA by default).

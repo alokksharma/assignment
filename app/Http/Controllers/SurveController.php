@@ -13,7 +13,7 @@ use App\Models\Language;
 use App\Models\SurveyQuestionOption;
 use App\Models\VendorProjectAssign;
 use Illuminate\Validation\Rule;
-use Illuminate\Support\Facades\{DB, Auth};
+use Illuminate\Support\Facades\{DB, Auth, Schema};
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class SurveController extends Controller
@@ -21,16 +21,7 @@ class SurveController extends Controller
 
     public function index(Request $request)
     {
-
-        $surveys = Survey::query()
-        ->search(request('q'))
-        ->when(request('survey_status'), function ($query, $status) {
-            $query->where('status', $status);
-        })
-        ->when(request('supplier_id'), function ($query, $supplierId) {
-            $query->where('api_project_id', $supplierId);
-        })
-        ->with([
+        $relations = [
             'questions.options',
             'surveyQuestions.surveyOption',
             'surveyQuestions.question',
@@ -38,6 +29,7 @@ class SurveController extends Controller
             'country:id,name',
             'language:id,name',
             'supplier',
+            'progress',
            'demographics' => function ($query) {
                 $query->select([
                     'demographics.id',
@@ -49,7 +41,18 @@ class SurveController extends Controller
                     'demographics.answer_codes',
                 ]);
             },
-        ])
+        ];
+
+
+        $surveys = Survey::query()
+        ->search(request('q'))
+        ->when(request('survey_status'), function ($query, $status) {
+            $query->where('status', $status);
+        })
+        ->when(request('supplier_id'), function ($query, $supplierId) {
+            $query->where('api_project_id', $supplierId);
+        })
+        ->with($relations)
         ->orderBy('cpi', 'desc')
         ->paginate(20);
         $suppliers = Project::where('status', 1)->get();
@@ -58,22 +61,16 @@ class SurveController extends Controller
 
     public function projects(Request $request)
     {
-        $surveys = Survey::query()
-        ->search(request('q'))
-        ->when($request->survey_status, function ($query, $status) {
-            $query->where('status', $status);
-        })
-        ->when($request->supplier_id, function ($query, $supplierId) {
-            $query->where('api_project_id', $supplierId);
-        })
-        ->with([
+        $relations = [
             'questions.options',
-             'surveyQuestions.surveyOption',
+            'surveyQuestions.surveyOption',
             'surveyQuestions.question',
             'surveyQuotaQualifications',
             'country:id,name',
             'language:id,name',
-             'demographics' => function ($query) {
+            'supplier',
+            'progress',
+            'demographics' => function ($query) {
                 $query->select([
                     'demographics.id',
                     'demographics.world_language_id',
@@ -84,7 +81,18 @@ class SurveController extends Controller
                     'demographics.answer_codes',
                 ]);
             },
-        ])
+        ];
+
+
+        $surveys = Survey::query()
+        ->search(request('q'))
+        ->when($request->survey_status, function ($query, $status) {
+            $query->where('status', $status);
+        })
+        ->when($request->supplier_id, function ($query, $supplierId) {
+            $query->where('api_project_id', $supplierId);
+        })
+        ->with($relations)
         ->orderBy('cpi', 'desc')
         ->paginate(20);
         $suppliers = Project::get();
@@ -397,19 +405,20 @@ class SurveController extends Controller
         ]);
     }
 
-   public function vendorProjectAssignList()
+    public function vendorProjectAssignList()
     {
         $supplierId = request('supplier_id');
         $surveyStatus = request('survey_status');
 
-        $vendor_projects = VendorProjectAssign::query()
-           ->with([
-                'vendor.user',
-                'survey.surveyQuestions.surveyOption',
-                'survey.surveyQuestions.question',
-                 'survey.surveyQuotaQualifications',
-                'survey.country:id,name',
-                'survey.language:id,name',
+        $relations = [
+            'vendor.user',
+            'survey.surveyQuestions.surveyOption',
+            'survey.surveyQuestions.question',
+            'survey.surveyQuotaQualifications',
+            'survey.country:id,name',
+            'survey.language:id,name',
+            'survey.supplier',
+            'survey.progress',
             'survey.demographics' => function ($query) {
                 $query->select([
                     'demographics.id',
@@ -421,7 +430,10 @@ class SurveController extends Controller
                     'demographics.answer_codes',
                 ]);
             },
-    ])
+        ];
+
+        $vendor_projects = VendorProjectAssign::query()
+            ->with($relations)
             ->search(request('q'))
             ->when($supplierId, function ($query, $supplierId) {
                 $query->whereHas('survey', function ($subQuery) use ($supplierId) {
@@ -438,7 +450,7 @@ class SurveController extends Controller
             $vendor_projects->where('vendor_id', Auth::user()->vendor->id);
         }
 
-        $vendor_projects = $vendor_projects->with(['vendor.user', 'survey'])->paginate(10);
+        $vendor_projects = $vendor_projects->paginate(10);
         $suppliers = Project::where('status', 1)->get();
 
         return view('masters.vendor-project-assign-list', compact('vendor_projects', 'suppliers'));

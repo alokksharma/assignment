@@ -99,7 +99,9 @@
                                     <th>Survey Status</th>
                                     <th>Device Type</th>
                                     <th>Survey Qualification</th>
-                                    <th>Survey Target Spec</th>
+                                    <th>Demographics/Qualification Set</th>
+                                    <th>Quota Qualifications/Details</th>
+                                    <th>Client Survey Progress</th>
                                      @can('create-vendor-assign-projects')
                                     <th>Action</th>
                                     @endcan
@@ -112,7 +114,7 @@
                                 @forelse($surveys as $survey)
                                     @php
                                         $i++;
-                                        $colspan = $isVendor ? 26 : 30; // Adjust if you add/remove columns
+                                        $colspan = $isVendor ? 29 : 33; // Adjust if you add/remove columns
                                         $multiplier = match ($survey->audience_type) {
                                             'B2C' => 0.5,
                                             'B2B' => 0.4,
@@ -175,20 +177,25 @@
                                     </td>
                                     {{-- <td>{{ $survey->questions->pluck('question')->implode(', ') }}</td> --}}
                                     {{-- <td>{!! $survey->target_spec !!}</td> --}}
-                                    <th><button
-                                            type="button"
-                                            class="btn btn-sm btn-primary show-details"
-                                            data-toggle="modal"
-                                            data-target="#modalUpdate"
-                                            data-id="{{ $survey->id }}"
-                                            data-target-spec="{{ $survey->target_spec }}"
-                                            data-name="{{ $survey->project_name }}"
-                                        >
-                                            <p>
-                                            <i class="la la-hand-pointer-o"></i>
-                                            Show details</p>
-                                        </button>
-                                    </th>
+
+                                    <td>
+                                        @if ($survey->supplier?->code == "ZAM")
+                                            <button type="button" class="btn btn-sm btn-primary show-details"
+                                                data-toggle="modal" data-target="#modalUpdate"
+                                                data-demo-url="{{ route('surveys.demographics', $survey) }}"
+                                                data-name="{{ $survey->project_name }}">
+                                                <p><i class="la la-hand-pointer-o"></i> Demographics</p>
+                                            </button>
+                                        @else
+                                            <span class="text-muted">N/A</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @include('masters.partials.survey_quota_qualifications_cell', ['survey' => $survey])
+                                    </td>
+                                    <td>
+                                        @include('masters.partials.survey_progress_cell', ['survey' => $survey])
+                                    </td>
                                     @can('create-vendor-assign-projects')
                                     <th>
                                         @if(!$alreadyAssignedToSurvey)
@@ -201,13 +208,13 @@
                                 </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="32" class="text-center">No records found.</td>
+                                        <td colspan="35" class="text-center">No records found.</td>
                                     </tr>
                                 @endforelse
                                     {{-- pagination --}}
                                     @if ($surveys->hasPages())
                                             <tr>
-                                        <td colspan="32" class="text-left">
+                                        <td colspan="35" class="text-left">
                                             <div class="d-flex justify-content-left">
                                                 {{ $surveys->appends(request()->query())->links('pagination::bootstrap-4') }}
                                             </div>
@@ -225,16 +232,32 @@
 @endsection
 @push('scripts')
     <script>
-        $('.show-details').click(function () {
+        let demoUrl = null;
 
-            let targetSpec = $(this).data('target-spec');
+        function loadDemographics(page) {
+            $('#targetSpec').html('<div class="text-muted">Loading...</div>');
+            $.get(demoUrl, { page: page })
+                .done(html => $('#targetSpec').html(html))
+                .fail(() => $('#targetSpec').html('<div class="text-danger">Unable to load demographics.</div>'));
+        }
+
+        $(document).on('click', '.demo-page:not([disabled])', function () {
+            loadDemographics($(this).data('page'));
+        });
+
+        $(document).on('click', '.show-details', function () {
+            if ($(this).data('demo-url')) {
+                demoUrl = $(this).data('demo-url');
+                loadDemographics(1);
+                return;
+            }
+
+            let targetSpec = $(this).data('target-spec') || '';
 
             $('#targetSpec').html(
                 '<div class="table-responsive">' + targetSpec + '</div>'
             );
-
         });
-
     </script>
 @endpush
 

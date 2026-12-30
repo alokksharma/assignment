@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Survey extends Model
 {
@@ -110,6 +111,11 @@ class Survey extends Model
             optional($this->created_at)->format('mY') . '-' .
             str_pad($this->id, 4, '0', STR_PAD_LEFT);
 
+    }
+
+    public function progress(): HasOne
+    {
+        return $this->hasOne(SurveyProgress::class, 'survey_id', 'project_id');
     }
 
     public function vendorProjectAssign()

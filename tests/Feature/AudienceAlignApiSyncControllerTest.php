@@ -7,11 +7,16 @@ use App\Models\Language;
 use App\Models\Project;
 use App\Models\Question;
 use App\Models\Survey;
+use App\Models\SurveyProgress;
+use App\Models\SurveyQuotaQualification;
 use App\Models\User;
+use App\Models\Vendor;
+use App\Models\VendorProjectAssign;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -453,5 +458,166 @@ class AudienceAlignApiSyncControllerTest extends TestCase
         ])->assertSuccessful();
 
         $this->assertSame('cmd_fresh_token_123', $supplier->fresh()->supplier_token);
+    }
+
+    public function test_surveys_page_displays_client_survey_progress_column(): void
+    {
+        $this->requiresStringSurveyProjectId();
+        if (! Schema::hasTable('aa_survey_progress')) {
+            $this->markTestSkipped('aa_survey_progress table has not been migrated on the test database.');
+        }
+
+        $supplier = Project::create([
+            'name' => 'Audience Align API AAA',
+            'client_name' => 'AA Client',
+            'billing_address' => 'Test Address',
+            'code' => 'AAA',
+            'url' => 'http://gmroapi.globalmr-online.com/public/index.php/api/v1',
+            'supplier_id' => 'aa_feed_acc',
+            'supplier_token' => 'test_token',
+            'status' => 1,
+        ]);
+
+        $country = Country::firstOrCreate(['short_name' => 'US'], ['name' => 'United States', 'iso_code' => 'USA', 'code' => '1']);
+        $language = Language::firstOrCreate(['short_name' => 'en'], ['name' => 'English']);
+
+        Survey::create([
+            'project_id' => 'QR5RQzPROG12345',
+            'api_project_id' => $supplier->id,
+            'project_code' => 'ALGN99901',
+            'project_name' => 'Progress Test Survey',
+            'country_id' => $country->id,
+            'language_id' => $language->id,
+            'status' => 'Live',
+            'cpi' => 999999,
+        ]);
+
+        SurveyProgress::create([
+            'survey_id' => 'QR5RQzPROG12345',
+            'status' => 'Live',
+            'ir' => 42,
+            'loi' => 14,
+            'completes_needed' => 35,
+            'survey_entrants' => 128,
+            'survey_completes' => 19,
+        ]);
+
+        $user = User::factory()->create();
+        $role = Role::firstOrCreate(['name' => 'SuperAdmin']);
+        $permission = Permission::firstOrCreate(['name' => 'view-surveys']);
+        $role->givePermissionTo($permission);
+        $user->assignRole($role);
+
+        $this->actingAs($user)
+            ->get(route('surveys', ['q' => 'QR5RQzPROG12345']))
+            ->assertOk()
+            ->assertSee('Client Survey Progress')
+            ->assertSee('42%')
+            ->assertSee('14 min')
+            ->assertSee('Completes Needed:')
+            ->assertSee('35')
+            ->assertSee('Survey Entrants:')
+            ->assertSee('128')
+            ->assertSee('Survey Completes:')
+            ->assertSee('19');
+    }
+
+    public function test_survey_project_and_vendor_assign_list_display_remaining_columns(): void
+    {
+        $this->requiresStringSurveyProjectId();
+        if (! Schema::hasTable('aa_survey_progress')) {
+            $this->markTestSkipped('aa_survey_progress table has not been migrated on the test database.');
+        }
+
+        $supplier = Project::create([
+            'name' => 'Audience Align API AAA',
+            'client_name' => 'AA Client',
+            'billing_address' => 'Test Address',
+            'code' => 'AAA',
+            'url' => 'http://gmroapi.globalmr-online.com/public/index.php/api/v1',
+            'supplier_id' => 'aa_feed_acc',
+            'supplier_token' => 'test_token',
+            'status' => 1,
+        ]);
+
+        $country = Country::firstOrCreate(['short_name' => 'US'], ['name' => 'United States', 'iso_code' => 'USA', 'code' => '1']);
+        $language = Language::firstOrCreate(['short_name' => 'en'], ['name' => 'English']);
+
+        $survey = Survey::create([
+            'project_id' => 'QR5RQzREM99999',
+            'api_project_id' => $supplier->id,
+            'project_code' => 'ALGN99999',
+            'project_name' => 'Remaining Columns Test Survey',
+            'country_id' => $country->id,
+            'language_id' => $language->id,
+            'status' => 'Live',
+            'cpi' => 999999,
+        ]);
+
+        SurveyQuotaQualification::create([
+            'survey_id' => $survey->id,
+            'project_id' => $supplier->id,
+            'question_id' => 43,
+            'answer_code' => '1',
+            'answer_text' => 'Male',
+            'total_qualification_count' => 4,
+            'total_quota_count' => 10,
+        ]);
+
+        SurveyProgress::create([
+            'survey_id' => 'QR5RQzREM99999',
+            'status' => 'Live',
+            'ir' => 55,
+            'loi' => 12,
+            'completes_needed' => 40,
+            'survey_entrants' => 90,
+            'survey_completes' => 22,
+        ]);
+
+        $user = User::factory()->create();
+        $role = Role::firstOrCreate(['name' => 'SuperAdmin']);
+        $role->givePermissionTo([
+            Permission::firstOrCreate(['name' => 'view-surveys-projects']),
+            Permission::firstOrCreate(['name' => 'view-vendor-assign-projects']),
+        ]);
+        $user->assignRole($role);
+
+        $vendor = Vendor::create([
+            'user_id' => $user->id,
+            'vendor_id' => 'V-99999',
+            'currency' => 1,
+        ]);
+
+        VendorProjectAssign::create([
+            'vendor_id' => $vendor->id,
+            'survey_id' => $survey->id,
+            'project_vendor_id' => 'V-99999_' . $survey->id,
+            'three_as_project_id' => $survey->survey_code,
+            'temp_cpi' => 5.00,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('survey.project', ['q' => 'QR5RQzREM99999']))
+            ->assertOk()
+            ->assertSee('Demographics/Qualification Set')
+            ->assertSee('Quota Qualifications/Details')
+            ->assertSee('Client Survey Progress')
+            ->assertSee('Male (1)')
+            ->assertSee('55%')
+            ->assertSee('12 min')
+            ->assertSee('90')
+            ->assertSee('22');
+
+        $this->actingAs($user)
+            ->get(route('vendor.project.assign.list', ['q' => 'QR5RQzREM99999']))
+            ->assertOk()
+            ->assertSee('Demographics/Qualification Set')
+            ->assertSee('Quota Qualifications/Details')
+            ->assertSee('Client Survey Progress')
+            ->assertSee('Male (1)')
+            ->assertSee('55%')
+            ->assertSee('12 min')
+            ->assertSee('90')
+            ->assertSee('22');
     }
 }

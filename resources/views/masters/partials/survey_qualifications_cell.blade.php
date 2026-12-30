@@ -4,7 +4,7 @@
     $questions = $survey->surveyQuestionWithOptions(
         $survey->api_project_id,
         $survey->surveyQuestions->pluck('question_id')->toArray(),
-        $survey->language_id
+       $survey->supplier?->code !== "HBG" ? $survey->language_id  : null
     )->values();
 @endphp
 
