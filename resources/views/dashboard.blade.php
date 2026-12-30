@@ -106,188 +106,218 @@
             @endif
         </div>
         @if (auth()->user()->hasRole('Admin') || auth()->user()->hasRole('SuperAdmin'))
-        <div class="row row-card-no-pd">
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">Sync Countries</p>
-                        <a href="{{route('countries.sync')}}" class="btn btn-primary btn-full text-left mt-3 mb-3"><i class="la la-plus"></i> Add Countries</a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">Sync Languages</p>
-                        <a href="{{route('languages.sync')}}" class="btn btn-primary btn-full text-left mt-3 mb-3"><i class="la la-plus"></i> Add Languages</a>
-                    </div>
-                </div>
-            </div>
-           <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">Sync Questions</p>
-
-                        <a href="javascript:void(0);"
-                            data-toggle="modal"
-                            data-target="#syncQuestionModal"
-                            class="btn btn-primary btn-full text-left mt-3 mb-3">
-                            <i class="la la-refresh"></i> Sync Questions
+        <div class="card mb-3">
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs" id="dashboardSyncTabs" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link active" id="zamp-tab" data-toggle="tab" href="#tab-zamp" role="tab" aria-controls="tab-zamp" aria-selected="true">
+                            Zamp
                         </a>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">Sync Surveys</p>
-
-                        <button type="button"
-                            class="btn btn-primary btn-full text-left mt-3 mb-3"
-                            data-toggle="modal"
-                            data-target="#syncSurveyModal">
-                            <i class="la la-refresh"></i> Sync Surveys
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="row row-card-no-pd mt-3">
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">Sync ZAMP Languages</p>
-                        <a href="{{ route('api.lang-sync') }}" class="btn btn-warning btn-full text-left mt-3 mb-3 dashboard-sync-link">
-                            <i class="la la-language"></i> Sync ZAMP Languages
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" id="aa-feed-tab" data-toggle="tab" href="#tab-aa-feed" role="tab" aria-controls="tab-aa-feed" aria-selected="false">
+                            AA Feed
                         </a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">Sync ZAMP Qualification</p>
-                        <a href="{{ route('api.zamp-qualification') }}" class="btn btn-success btn-full text-left mt-3 mb-3 dashboard-sync-link">
-                            <i class="la la-check-circle"></i> Sync Qualification
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" id="mx-hbg-tab" data-toggle="tab" href="#tab-mx-hbg" role="tab" aria-controls="tab-mx-hbg" aria-selected="false">
+                            MX &amp; HBG
                         </a>
-                    </div>
-                </div>
+                    </li>
+                </ul>
             </div>
+            <div class="card-body">
+                <div class="tab-content" id="dashboardSyncTabsContent">
+                    <div class="tab-pane fade show active" id="tab-zamp" role="tabpanel" aria-labelledby="zamp-tab">
+                        <div class="row row-card-no-pd">
+                            <div class="col-md-3">
+                                <div class="card mb-0">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1">Sync Languages</p>
+                                        <a href="{{ route('api.lang-sync') }}" class="btn btn-warning btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                                            <i class="la la-language"></i> Sync Languages
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
 
-            @if ($hasZampLanguages ?? false)
-                <div class="col-md-3">
-                    <div class="card">
-                        <div class="card-body">
-                            <p class="fw-bold mt-1">Sync ZAMP Survey Projects</p>
-                            <a href="{{ route('api.servey') }}" class="btn btn-info btn-full text-left mt-3 mb-3 dashboard-sync-link">
-                                <i class="la la-list-alt"></i> Sync Survey Projects
-                            </a>
+                            <div class="col-md-3">
+                                <div class="card mb-0">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1">Sync Qualification</p>
+                                        <a href="{{ route('api.zamp-qualification') }}" class="btn btn-success btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                                            <i class="la la-check-circle"></i> Sync Qualification
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            @if ($hasZampLanguages ?? false)
+                                <div class="col-md-3">
+                                    <div class="card mb-0">
+                                        <div class="card-body">
+                                            <p class="fw-bold mt-1">Sync Survey Projects</p>
+                                            <a href="{{ route('api.servey') }}" class="btn btn-info btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                                                <i class="la la-list-alt"></i> Sync Surveys
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card mb-0">
+                                        <div class="card-body">
+                                            <p class="fw-bold mt-1">Sync Demographics</p>
+                                            <a href="{{ route('api.zamp-demographics') }}" class="btn btn-primary btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                                                <i class="la la-list-alt"></i> Sync Demographics
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="card">
-                        <div class="card-body">
-                            <p class="fw-bold mt-1">Sync ZAMP Demographics</p>
-                            <a href="{{ route('api.zamp-demographics') }}" class="btn btn-primary btn-full text-left mt-3 mb-3 dashboard-sync-link">
-                                <i class="la la-list-alt"></i> Sync Demographics
-                            </a>
+
+                    <div class="tab-pane fade" id="tab-aa-feed" role="tabpanel" aria-labelledby="aa-feed-tab">
+                        {{-- <div class="row row-card-no-pd mb-3">
+                            <div class="col-md-3">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1">Sync AA Countries</p>
+                                        <a href="{{ route('api.aa-country-sync') }}" class="btn btn-primary btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                                            <i class="la la-map"></i> Sync AA Countries
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1">Sync AA Languages</p>
+                                        <a href="{{ route('api.aa-lang-sync') }}" class="btn btn-warning btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                                            <i class="la la-language"></i> Sync AA Languages
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1">Fetch All API Results</p>
+                                        <a href="{{ route('api.explorer') }}" class="btn btn-success btn-full text-left mt-3 mb-3">
+                                            <i class="la la-plug"></i> Open API Fetcher
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1">Sync AA Surveys</p>
+                                        <a href="{{ route('api.aa-survey-sync') }}" class="btn btn-info btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                                            <i class="la la-list-alt"></i> Sync AA Surveys
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div> --}}
+
+                        <div class="row row-card-no-pd">
+                            <div class="col-md-3">
+                                <div class="card mb-0">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1">Refresh Token</p>
+                                        <a href="{{ route('api.aa-feed.login-token') }}" class="btn btn-warning btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                                            <i class="la la-key"></i> Refresh Token
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="card mb-0">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1"> Sync Surveys</p>
+                                        <a href="{{ route('api.aa-feed.surveys') }}" class="btn btn-primary btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                                            <i class="la la-cloud-download"></i> Sync Surveys
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="card mb-0">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1">Sync Qualifications</p>
+                                        <a href="{{ route('api.aa-feed.qualifications') }}" class="btn btn-success btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                                            <i class="la la-check-square-o"></i> Sync Qualifications
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="card mb-0">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1"> Sync Quotas</p>
+                                        <a href="{{ route('api.aa-feed.quotas') }}" class="btn btn-info btn-full text-left mt-3 mb-3 dashboard-sync-link">
+                                            <i class="la la-bar-chart"></i> SyncQuotas
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                </div>
-            @endif
 
-        </div>
+                    <div class="tab-pane fade" id="tab-mx-hbg" role="tabpanel" aria-labelledby="mx-hbg-tab">
+                        <div class="row row-card-no-pd">
+                            <div class="col-md-3">
+                                <div class="card mb-0">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1">Sync Countries</p>
+                                        <a href="{{route('countries.sync')}}" class="btn btn-primary btn-full text-left mt-3 mb-3"><i class="la la-plus"></i> Add Countries</a>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card mb-0">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1">Sync Languages</p>
+                                        <a href="{{route('languages.sync')}}" class="btn btn-primary btn-full text-left mt-3 mb-3"><i class="la la-plus"></i> Add Languages</a>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card mb-0">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1">Sync Questions</p>
 
-        {{-- <div class="row row-card-no-pd mt-3">
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">Sync AA Countries</p>
-                        <a href="{{ route('api.aa-country-sync') }}" class="btn btn-primary btn-full text-left mt-3 mb-3 dashboard-sync-link">
-                            <i class="la la-map"></i> Sync AA Countries
-                        </a>
-                    </div>
-                </div>
-            </div>
+                                        <a href="javascript:void(0);"
+                                            data-toggle="modal"
+                                            data-target="#syncQuestionModal"
+                                            class="btn btn-primary btn-full text-left mt-3 mb-3">
+                                            <i class="la la-refresh"></i> Sync Questions
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card mb-0">
+                                    <div class="card-body">
+                                        <p class="fw-bold mt-1">Sync Surveys</p>
 
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">Sync AA Languages</p>
-                        <a href="{{ route('api.aa-lang-sync') }}" class="btn btn-warning btn-full text-left mt-3 mb-3 dashboard-sync-link">
-                            <i class="la la-language"></i> Sync AA Languages
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">Fetch All API Results</p>
-                        <a href="{{ route('api.explorer') }}" class="btn btn-success btn-full text-left mt-3 mb-3">
-                            <i class="la la-plug"></i> Open API Fetcher
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">Sync AA Surveys</p>
-                        <a href="{{ route('api.aa-survey-sync') }}" class="btn btn-info btn-full text-left mt-3 mb-3 dashboard-sync-link">
-                            <i class="la la-list-alt"></i> Sync AA Surveys
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div> --}}
-
-        <div class="row row-card-no-pd mt-3">
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">AA Feed - Refresh Token</p>
-                        <a href="{{ route('api.aa-feed.login-token') }}" class="btn btn-warning btn-full text-left mt-3 mb-3 dashboard-sync-link">
-                            <i class="la la-key"></i> Refresh AA Feed Token
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">AA Feed - Sync Surveys</p>
-                        <a href="{{ route('api.aa-feed.surveys') }}" class="btn btn-primary btn-full text-left mt-3 mb-3 dashboard-sync-link">
-                            <i class="la la-cloud-download"></i> Sync AA Feed Surveys
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">AA Feed - Sync Qualifications</p>
-                        <a href="{{ route('api.aa-feed.qualifications') }}" class="btn btn-success btn-full text-left mt-3 mb-3 dashboard-sync-link">
-                            <i class="la la-check-square-o"></i> Sync AA Feed Qualifications
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <p class="fw-bold mt-1">AA Feed - Sync Quotas</p>
-                        <a href="{{ route('api.aa-feed.quotas') }}" class="btn btn-info btn-full text-left mt-3 mb-3 dashboard-sync-link">
-                            <i class="la la-bar-chart"></i> Sync AA Feed Quotas
-                        </a>
+                                        <button type="button"
+                                            class="btn btn-primary btn-full text-left mt-3 mb-3"
+                                            data-toggle="modal"
+                                            data-target="#syncSurveyModal">
+                                            <i class="la la-refresh"></i> Sync Surveys
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -517,6 +547,20 @@
     $(document).on('click', '.dashboard-sync-link', function () {
         $('#syncLoader').show();
     });
+
+    (function () {
+        var storageKey = 'dashboard_sync_active_tab';
+        var savedTab = window.localStorage ? localStorage.getItem(storageKey) : null;
+        if (savedTab && $('#dashboardSyncTabs a[href="' + savedTab + '"]').length) {
+            $('#dashboardSyncTabs a[href="' + savedTab + '"]').tab('show');
+        }
+
+        $('#dashboardSyncTabs a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
+            if (window.localStorage) {
+                localStorage.setItem(storageKey, $(e.target).attr('href'));
+            }
+        });
+    })();
 </script>
 @endpush
 
