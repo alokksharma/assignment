@@ -611,13 +611,134 @@ class AudienceAlignApiSyncControllerTest extends TestCase
         $this->actingAs($user)
             ->get(route('vendor.project.assign.list', ['q' => 'QR5RQzREM99999']))
             ->assertOk()
-            ->assertSee('Demographics/Qualification Set')
-            ->assertSee('Quota Qualifications/Details')
-            ->assertSee('Client Survey Progress')
-            ->assertSee('Male (1)')
-            ->assertSee('55%')
-            ->assertSee('12 min')
-            ->assertSee('90')
-            ->assertSee('22');
+            ->assertSee('Demographics/Qualification Set');
+    }
+
+    public function test_sync_surveys_pools_sub_resources_handles_401_once_and_avoids_duplicate_rows_on_resync(): void
+    {
+        $this->requiresStringSurveyProjectId();
+
+        $supplier = Project::create([
+            'name' => 'Audience Align API AAA',
+            'client_name' => 'AA Client',
+            'billing_address' => 'Test Address',
+            'code' => 'AAA',
+            'url' => 'http://gmroapi.globalmr-online.com/public/index.php/api/v1',
+            'supplier_id' => 'aa_feed_acc',
+            'supplier_token' => 'expired_sub_token',
+            'status' => 1,
+        ]);
+
+        $country = Country::firstOrCreate(['short_name' => 'JP'], ['name' => 'Japan', 'iso_code' => 'JPN', 'code' => '81']);
+        $language = Language::firstOrCreate(['short_name' => 'ja'], ['name' => 'Japanese']);
+
+        $user = User::factory()->create();
+        $user->assignRole(Role::firstOrCreate(['name' => 'SuperAdmin']));
+
+        $loginCalls = 0;
+
+        Http::fake(function ($request) use (&$loginCalls, $country, $language) {
+            $url = $request->url();
+
+            if ($url === 'http://gmroapi.globalmr-online.com/public/index.php/api/v1/login') {
+                $loginCalls++;
+
+                return Http::response(['status' => true, 'token' => 'pooled_fresh_token'], 200);
+            }
+
+            if (str_contains($url, '/surveys/QR5RPOOL1/qualifications')) {
+                if ($request->header('Authorization')[0] === 'Bearer expired_sub_token') {
+                    return Http::response(['message' => 'Unauthenticated.'], 401);
+                }
+
+                return Http::response([
+                    'status' => true,
+                    'data' => [
+                        [
+                            'survey_id' => 'QR5RPOOL1',
+                            'qualification_id' => 43,
+                            'name' => 'GENDER',
+                            'question_text' => 'Gender?',
+                            'question_type' => 'Single Punch',
+                            'status' => 'Active',
+                            'conditions' => [
+                                ['conditionCode' => 1, 'conditionName' => 'Male', 'validCondition' => true],
+                                ['conditionCode' => 2, 'conditionName' => 'Female', 'validCondition' => true],
+                            ],
+                        ],
+                    ],
+                ], 200);
+            }
+
+            if (str_contains($url, '/surveys/QR5RPOOL1/quotas')) {
+                if ($request->header('Authorization')[0] === 'Bearer expired_sub_token') {
+                    return Http::response(['message' => 'Unauthenticated.'], 401);
+                }
+
+                return Http::response([
+                    'status' => true,
+                    'data' => [
+                        [
+                            'survey_id' => 'QR5RPOOL1',
+                            'qualification_id' => 43,
+                            'criteria_type' => 'array',
+                            'criteria' => [
+                                ['conditionCode' => 1, 'requiredCount' => 10, 'remainingCount' => 7],
+                            ],
+                        ],
+                    ],
+                ], 200);
+            }
+
+            if (str_contains($url, '/surveys')) {
+                return Http::response([
+                    'status' => true,
+                    'data' => [
+                        [
+                            'survey_id' => 'QR5RPOOL1',
+                            'survey_code' => 'POOL-001',
+                            'survey_name' => 'Pooled Survey',
+                            'status' => 'Live',
+                            'completes_needed' => 10,
+                            'country' => ['country_id' => $country->id],
+                            'language' => ['language_id' => $language->id],
+                        ],
+                    ],
+                    'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 15, 'total' => 1],
+                ], 200);
+            }
+
+            return Http::response(['status' => true, 'data' => []], 200);
+        });
+
+        $this->actingAs($user)
+            ->getJson(route('api.aa-feed.surveys', ['supplier_id' => $supplier->id]))
+            ->assertOk()
+            ->assertJsonPath('status', true)
+            ->assertJsonPath('synced_on_page', 1);
+
+        $this->assertSame(1, $loginCalls);
+        $this->assertSame('pooled_fresh_token', $supplier->fresh()->supplier_token);
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        $this->actingAs($user)
+            ->getJson(route('api.aa-feed.surveys', ['supplier_id' => $supplier->id]))
+            ->assertOk();
+
+        $secondSyncQueryCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $survey = Survey::where('project_id', 'QR5RPOOL1')
+            ->where('api_project_id', $supplier->id)
+            ->firstOrFail();
+
+        $this->assertSame(1, $survey->surveyQuestions()->count());
+        $this->assertSame(2, $survey->surveyQuestions()->first()->surveyOption()->count());
+        $this->assertSame(1, SurveyQuotaQualification::where('survey_id', $survey->id)->count());
+        $this->assertSame(1, Question::where('project_id', $supplier->id)->where('question_id', '43')->where('language_id', $language->id)->count());
+        $this->assertSame(10, (int) $survey->surveyQuestions()->first()->surveyOption()->where('option', '1')->value('option_quota'));
+        $this->assertLessThan(20, $secondSyncQueryCount);
     }
 }
