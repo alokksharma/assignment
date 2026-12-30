@@ -168,25 +168,9 @@ class Survey extends Model
             $hasQuestionId = $rawQid !== null && $rawQid !== '' && (int) $rawQid > 0;
             $questionModel = $hasQuestionId ? $questionsById->get((string) $rawQid) : null;
 
-            $mappedLabelByCode = [];
-            $mapped = $questionModel?->mapped_options ?? [];
-            if (is_string($mapped)) {
-                $mapped = json_decode($mapped, true) ?? [];
-            }
-            if (is_array($mapped)) {
-                foreach ($mapped as $k => $v) {
-                    if (is_array($v)) {
-                        $code = trim((string) ($v['conditionCode'] ?? $v['AnswerCode'] ?? $v['optionId'] ?? $v['id'] ?? $v['code'] ?? $k));
-                        $label = trim((string) ($v['AnswerText'] ?? $v['option_text'] ?? $v['text'] ?? $v['label'] ?? $v['option'] ?? ''));
-                    } else {
-                        $code = trim((string) $k);
-                        $label = trim((string) $v);
-                    }
-                    if ($code !== '' && $label !== '') {
-                        $mappedLabelByCode[$code] = $label;
-                    }
-                }
-            }
+            $mappedLabelByCode = $questionModel
+                ? Question::extractMappedOptionLabels($questionModel->mapped_options ?? [])
+                : [];
 
             $answerCode = trim((string) ($quota->answer_code ?? ''));
             $answerText = trim((string) ($quota->answer_text ?? ''));
